@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>دخول - نظام المطعم</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="center-card">
+<div class="card">
+<img id="logo" src="assets/logo.png" alt="logo" class="logo-small" />
+<h2 id="title">نظام إدارة المطعم</h2>
+<p class="small">سجل دخولك لتبدأ (كاشير / مطبخ) — كلمة المرور: 1234</p>
+
+
+<div class="form-grid">
+<input id="loginName" placeholder="اسم المستخدم" />
+<input id="loginPass" type="password" placeholder="كلمة المرور" />
+</div>
+
+
+<div class="row" style="justify-content:center;gap:8px;margin-top:12px">
+<button id="btnCashier" class="btn secondary">كاشير</button>
+<button id="btnKitchen" class="btn secondary">مطبخ</button>
+<button id="btnLogin" class="btn">دخول</button>
+</div>
+
+
+<div style="margin-top:10px;text-align:center">
+<a href="settings.html" class="link">إعدادات المطعم</a> • <a href="employees.html" class="link">الموظفين</a>
+</div>
+
+
+</div>
+</main>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="assets/script.js"></script>
+<script>
+// login page specific
+document.getElementById('btnCashier').addEventListener('click', ()=>{ document.getElementById('loginName').value='كاشير'; document.getElementById('loginPass').value='1234'; });
+document.getElementById('btnKitchen').addEventListener('click', ()=>{ document.getElementById('loginName').value='مطبخ'; document.getElementById('loginPass').value='1234'; });
+document.getElementById('btnLogin').addEventListener('click', ()=>{
+const name = document.getElementById('loginName').value.trim();
+const pass = document.getElementById('loginPass').value.trim();
+if((name==='كاشير' || name.toLowerCase()==='cashier') && pass==='1234'){ localStorage.setItem('rs_user', JSON.stringify({role:'cashier',name})); window.location.href='cashier.html'; }
+else if((name==='مطبخ' || name.toLowerCase()==='kitchen') && pass==='1234'){ localStorage.setItem('rs_user', JSON.stringify({role:'kitchen',name})); window.location.href='kitchen.html'; }
+else { alert('بيانات الدخول غير صحيحة / Invalid credentials'); }
+});
+</script>
+</body>
+</html>
