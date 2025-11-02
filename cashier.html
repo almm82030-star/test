@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- receipt area (hidden) -->
+<div id="receiptArea" class="hidden"></div>
+
+
+<audio id="notifyAudio" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="assets/script.js"></script>
+<script>
+// cashier-specific init
+const me = JSON.parse(localStorage.getItem('rs_user')||'null');
+if(!me || me.role!=='cashier'){ alert('يجب تسجيل دخول كـ كاشير'); window.location.href='index.html'; }
+document.getElementById('logoutBtn').addEventListener('click', ()=>{ localStorage.removeItem('rs_user'); window.location.href='index.html'; });
+document.getElementById('goKitchen').addEventListener('click', ()=> window.location.href='kitchen.html');
+
+
+let cart = [];
+const TAX=0.15;
+
+
+// load menu once global listener sets menuItems
+function renderMenuList(){
+const container = document.getElementById('menuList'); container.innerHTML='';
+const q = document.getElementById('search').value.trim().toLowerCase();
+const cat = document.getElementById('category').value;
+const items = window.rs_menuItems.filter(it=>{ if(cat!=='all' && it.category!==cat) return false; if(!q) return true; const text=(it.nameAr+it.nameEn+ (it.descAr||'')+(it.descEn||'')).toLowerCase(); return text.includes(q); });
+for(const it of items){
+const div=document.createElement('div'); div.className='item card';
+div.innerHTML = `<img src="${it.image||'assets/placeholder.png'}" onerror="this.src='assets/placeholder.png'"/><div style="flex:1"><div style="display:flex;justify-content:space-between"><strong>${state.lang==='ar'?it.nameAr:it.nameEn}</strong><div class="price">${formatPrice(it.price)} ر.س</div></div><div class="small">${state.lang==='ar'?it.descAr:it.descEn}</div></div><div class="controls"><button class="btn">أضف</button></div>`;
+div.querySelector('button').addEventListener('click', ()=>{ addToCart(it); });
+container.appendChild(div);
+}
+}
+
+
+function addToCart(it){ const ex=cart.find(c=>c.id===it.id); if(ex) ex.qty++; else cart.push({id:it.id,nameAr:it.nameAr,nameEn:it.nameEn,price:it.price,qty:1}); renderCart(); }
+function renderCart(){ const el=document.getElementById('cartList'); el.innerHTML=''; let sub=0; for(const c of cart){ sub+=c.price*c.qty; const row=document.createElement('div'); row.className='cart-row'; row.innerHTML=`<div style="flex:1">${state.lang==='ar'?c.nameAr:c.nameEn} <div class="small">${formatPrice(c.price)} ر.س x ${c.qty}</div></div><div style="display:flex;gap:6px"><button class="btn secondary" data-act="dec" data-id="${c.id}">-</button><div>${c.qty}</div><button class="btn" data-act="inc" data-id="${c.id}">+</button></div>`; el.appendChild(row); }
+el.querySelectorAll('button[data-act]').forEach(b=>{ b.addEventListener('click', ()=>{ const id=b.dataset.id, act=b.dataset.act; const idx=cart.findIndex(x=>x.id===id); if(idx===-1) return; if(act==='inc') cart[idx].qty++; else if(act==='dec') cart[idx].qty=Math.max(1,cart[idx].qty-1); renderCart(); }); });
+const tax=sub*TAX; document.getElementById('sub').textContent=formatPrice(sub); document.getElementById('tax').textContent=formatPrice(tax); document.getElementById('tot').textContent=formatPrice(sub+tax);
+}
+
+
+document.getElementById('clearCart').addEventListener('click', ()=>{ if(confirm('تفريغ العربة؟')){ cart=[]; renderCart(); }});
+
+
+document.getElementById('checkout').addEventListener('click', async ()=>{
+if(cart.length===0){ alert('العربة فارغة'); return; }
+const subtotal = Number(document.getElementById('sub').textContent)||0; const tax = Number(document.getElementById('tax').textContent)||0; const total = Number(document.getElementById('tot').textContent)||0;
+const order = { cashier: me.name, items: cart, subtotal,tax,total,status:'pending',createdAt: Date.now() };
+// push to orders and kitchenOrders
+const ordersRef = firebase.database().ref('orders'); const newOrderRef = ordersRef.push(); await newOrderRef.set(order);
+const kitchenRef = firebase.database().ref('kitchenOrders'); const kitRef = kitchenRef.push(); await kitRef.set(Object.assign({}, order, { orderKey: newOrderRef.key }));
+alert('تم إرسال الطلب إلى المطبخ');
+// store last receipt for printing
+localStorage.setItem('rs_lastReceipt', JSON.stringify({orderId:newOrderRef.key,order}));
+cart=[]; renderCart();
+});
+
+
+document.getElementById('printLast').addEventListener('click', ()=>{
+const last = JSON.parse(localStorage.getItem('rs_lastReceipt')||'null'); if(!last){ alert('لا يوجد إيصال للطباعة'); return; }
+// build printable thermal receipt
+buildAndPrintReceipt(last.order, last.orderId);
+});
+
+
+// react to menu / config loaded in shared script
+window.rs_onMenuReady = ()=>{ renderMenuList(); };
+window.rs_onConfigReady = ()=>{ document.getElementById('brandName').textContent = window.rs_config.name || 'مطعم'; document.getElementById('brandPhone').textContent = window.rs_config.phone||''; if(window.rs_config.logoUrl){ document.getElementById('brandLogo').src = window.rs_config.logoUrl; } }
+
+
+// listen for kitchen status updates for cashier notifications
+firebase.database().ref('kitchenOrders').on('child_changed', snap=>{
+const data = snap.val(); if(data && data.status){ alert('تحديث حالة من المطبخ: '+ data.status); document.getElementById('notifyAudio').play().catch(()=>{}); }
+});
+
+
+// small bindings
+document.getEleme
